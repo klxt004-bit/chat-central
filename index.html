@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Chat Central</title>
+
+  <!-- PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Chat Central" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <!-- Icône PWA (SVG inline encodé) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%230a0a0a'/%3E%3Crect x='10' y='10' width='100' height='100' rx='18' fill='%23111'/%3E%3Cpath d='M25 40h35v5H25zM25 52h50v5H25zM25 64h42v5H25z' fill='%23bf94ff'/%3E%3Crect x='68' y='38' width='22' height='9' rx='4' fill='%23ff4444' opacity='.8'/%3E%3C/svg%3E" />
+
+  <!-- Manifest inline via JS -->
+  <script>
+    const manifestData = {
+      name: "Chat Central",
+      short_name: "Chat Central",
+      description: "Chat Twitch & YouTube centralisé",
+      start_url: "./",
+      display: "standalone",
+      background_color: "#0a0a0a",
+      theme_color: "#0a0a0a",
+      orientation: "portrait",
+      icons: [{
+        src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='24' fill='%230a0a0a'/%3E%3Cpath d='M25 40h35v5H25zM25 52h50v5H25zM25 64h42v5H25z' fill='%23bf94ff'/%3E%3Crect x='68' y='38' width='22' height='9' rx='4' fill='%23ff4444'/%3E%3C/svg%3E",
+        sizes: "120x120",
+        type: "image/svg+xml"
+      }]
+    };
+    const blob = new Blob([JSON.stringify(manifestData)], {type: 'application/json'});
+    const manifestUrl = URL.createObjectURL(blob);
+    document.write('<link rel="manifest" href="' + manifestUrl + '">');
+  </script>
+
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0a;
+      --bg2: #111111;
+      --bg3: #181818;
+      --bg4: #1f1f1f;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.12);
+      --text: #e8e8e8;
+      --text2: #888;
+      --text3: #444;
+      --twitch: #bf94ff;
+      --twitch-bg: rgba(191,148,255,0.1);
+      --twitch-border: rgba(191,148,255,0.25);
+      --youtube: #ff4444;
+      --youtube-bg: rgba(255,68,68,0.1);
+      --youtube-border: rgba(255,68,68,0.25);
+      --green: #4ade80;
+      --green-bg: rgba(74,222,128,0.08);
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* ── MOBILE ── */
+    @media (max-width: 600px) {
+      .connect-panels { flex-direction: column; }
+      .connect-panel + .connect-panel { border-left: none; border-top: 1px solid var(--border); }
+      .toolbar-right .status-pill { display: none; }
+      .header { padding: 10px 14px; }
+      .msg { padding: 3px 10px; font-size: 12px; }
+      .tab { padding: 9px 10px; font-size: 11px; }
+      .connect-panel { padding: 8px 10px; }
+      .btn { padding: 6px 10px; font-size: 11px; }
+    }
+
+    /* ── HEADER ── */
+    .header {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+    .logo span { color: var(--text3); }
+
+    .header-badges { display: flex; gap: 6px; margin-left: auto; align-items: center; }
+    .badge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid;
+    }
+    .badge-twitch { background: var(--twitch-bg); color: var(--twitch); border-color: var(--twitch-border); }
+    .badge-youtube { background: var(--youtube-bg); color: var(--youtube); border-color: var(--youtube-border); }
+    .dot { width: 5px; height: 5px; border-radius: 50%; }
+    .dot-twitch { background: var(--twitch); }
+    .dot-youtube { background: var(--youtube); }
+    .dot-off { background: var(--text3); }
+
+    /* ── CONNECT PANELS ── */
+    .connect-panels {
+      display: flex;
+      gap: 0;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .connect-panel {
+      flex: 1;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .connect-panel + .connect-panel {
+      border-left: 1px solid var(--border);
+    }
+    .panel-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+    }
+    .label-twitch { color: var(--twitch); }
+    .label-youtube { color: var(--youtube); }
+
+    .connect-panel input {
+      flex: 1;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text);
+      outline: none;
+      min-width: 0;
+      transition: border-color 0.15s;
+    }
+    .connect-panel input:focus { border-color: var(--border2); }
+    .connect-panel input::placeholder { color: var(--text3); }
+    .connect-panel input:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn {
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      font-family: 'Space Grotesk', sans-serif;
+      cursor: pointer;
+      border: 1px solid;
+      transition: opacity 0.15s, transform 0.1s;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .btn:hover { opacity: 0.8; }
+    .btn:active { transform: scale(0.97); }
+    .btn-twitch { background: var(--twitch-bg); color: var(--twitch); border-color: var(--twitch-border); }
+    .btn-youtube { background: var(--youtube-bg); color: var(--youtube); border-color: var(--youtube-border); }
+    .btn-disconnect { background: transparent; color: var(--text3); border-color: var(--border); font-size: 11px; padding: 5px 10px; }
+    .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+    /* ── STATUS + TABS ── */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .tab {
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--text3);
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s, border-color 0.15s;
+      font-family: 'Space Grotesk', sans-serif;
+    }
+    .tab:hover { color: var(--text2); }
+    .tab.active-all { color: var(--text); border-bottom-color: var(--text2); }
+    .tab.active-twitch { color: var(--twitch); border-bottom-color: var(--twitch); }
+    .tab.active-youtube { color: var(--youtube); border-bottom-color: var(--youtube); }
+
+    .toolbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .status-pill {
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      padding: 3px 8px;
+      border-radius: 20px;
+      border: 1px solid;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .pill-on { background: var(--green-bg); color: var(--green); border-color: rgba(74,222,128,0.2); }
+    .pill-off { background: transparent; color: var(--text3); border-color: var(--border); }
+    .pill-wait { background: rgba(234,179,8,0.08); color: #eab308; border-color: rgba(234,179,8,0.2); }
+    .blink { animation: blink 1s steps(1) infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+    .msg-counter { font-size: 11px; color: var(--text3); font-family: 'JetBrains Mono', monospace; }
+
+    /* ── MESSAGES ── */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 0;
+      scroll-behavior: smooth;
+    }
+    .messages::-webkit-scrollbar { width: 4px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 4px; }
+
+    .msg {
+      padding: 3px 16px;
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      font-size: 13px;
+      line-height: 1.5;
+      transition: background 0.1s;
+    }
+    .msg:hover { background: var(--bg2); }
+
+    .msg-src {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+    .src-tw { background: var(--twitch-bg); color: var(--twitch); }
+    .src-yt { background: var(--youtube-bg); color: var(--youtube); }
+
+    .msg-user { font-weight: 600; font-size: 13px; flex-shrink: 0; }
+    .msg-colon { color: var(--text3); flex-shrink: 0; }
+    .msg-text { color: #b0b0b0; word-break: break-word; min-width: 0; flex: 1; }
+    .msg-time { font-size: 10px; color: var(--text3); font-family: 'JetBrains Mono', monospace; flex-shrink: 0; margin-left: 6px; }
+
+    .msg-system {
+      padding: 5px 16px;
+      font-size: 11px;
+      color: var(--text3);
+      font-family: 'JetBrains Mono', monospace;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .msg-system::before, .msg-system::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 10px;
+      color: var(--text3);
+    }
+    .empty-state svg { opacity: 0.3; }
+    .empty-title { font-size: 14px; font-weight: 500; color: var(--text2); }
+    .empty-sub { font-size: 12px; }
+
+    /* ── FOOTER ── */
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 8px 16px;
+      background: var(--bg2);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .footer-note {
+      font-size: 11px;
+      color: var(--text3);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .scroll-btn {
+      margin-left: auto;
+      padding: 4px 10px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      color: var(--text2);
+      cursor: pointer;
+      font-family: 'Space Grotesk', sans-serif;
+      display: none;
+    }
+    .scroll-btn.visible { display: block; }
+    .scroll-btn:hover { background: var(--bg4); }
+
+    /* ── YOUTUBE API MODAL ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 420px;
+      max-width: 90vw;
+    }
+    .modal h2 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+    .modal p { font-size: 13px; color: var(--text2); margin-bottom: 14px; line-height: 1.6; }
+    .modal input {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text);
+      outline: none;
+      margin-bottom: 10px;
+    }
+    .modal input:focus { border-color: var(--border2); }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">chat<span>.</span>central</div>
+  <div class="header-badges">
+    <span class="badge badge-twitch" id="hdr-twitch"><span class="dot dot-off" id="hdr-dot-tw"></span>Twitch</span>
+    <span class="badge badge-youtube" id="hdr-youtube"><span class="dot dot-off" id="hdr-dot-yt"></span>YouTube</span>
+  </div>
+</div>
+
+<!-- CONNECT PANELS -->
+<div class="connect-panels">
+  <div class="connect-panel" id="panel-twitch">
+    <span class="panel-label label-twitch">TWITCH</span>
+    <input id="twitch-input" placeholder="nom de la chaîne..." />
+    <button class="btn btn-twitch" id="btn-twitch" onclick="connectTwitch()">Connecter</button>
+  </div>
+  <div class="connect-panel" id="panel-youtube">
+    <span class="panel-label label-youtube">YOUTUBE</span>
+    <input id="youtube-input" placeholder="Video/Live ID..." id="yt-videoid" />
+    <button class="btn btn-youtube" id="btn-youtube" onclick="openYoutubeModal()">Configurer</button>
+  </div>
+</div>
+
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <button class="tab active-all" id="tab-all" onclick="setTab('all')">Tout</button>
+  <button class="tab" id="tab-twitch" onclick="setTab('twitch')">Twitch</button>
+  <button class="tab" id="tab-youtube" onclick="setTab('youtube')">YouTube</button>
+  <div class="toolbar-right">
+    <span class="status-pill pill-off" id="status-tw"><span class="dot dot-off" style="width:5px;height:5px;border-radius:50%"></span>déconnecté</span>
+    <span class="status-pill pill-off" id="status-yt"><span class="dot dot-off" style="width:5px;height:5px;border-radius:50%"></span>non configuré</span>
+    <span class="msg-counter" id="counter">0 msg</span>
+  </div>
+</div>
+
+<!-- MESSAGES -->
+<div class="messages" id="messages" onscroll="onScroll()">
+  <div class="empty-state" id="empty-state">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+    <div class="empty-title">Aucune connexion active</div>
+    <div class="empty-sub">Entre un nom de chaîne Twitch pour commencer</div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <span class="footer-note" id="footer-note">en attente de connexion</span>
+  <button class="scroll-btn" id="scroll-btn" onclick="scrollToBottom()">↓ Nouveaux messages</button>
+</div>
+
+<!-- YOUTUBE MODAL -->
+<div class="modal-overlay" id="yt-modal">
+  <div class="modal">
+    <h2>Configurer YouTube Live</h2>
+    <p>Pour lire le chat YouTube, tu as besoin d'une clé API Google et de l'ID de la vidéo en direct.</p>
+    <input id="yt-apikey-input" placeholder="Clé API Google (AIza...)" />
+    <input id="yt-videoid-input" placeholder="ID de la vidéo YouTube (ex: dQw4w9WgXcQ)" />
+    <div class="modal-actions">
+      <button class="btn btn-disconnect" onclick="closeYoutubeModal()">Annuler</button>
+      <button class="btn btn-youtube" onclick="connectYoutube()">Connecter</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let allMessages = [];
+let currentTab = 'all';
+let twitchWs = null;
+let twitchConnected = false;
+let youtubeConnected = false;
+let youtubeInterval = null;
+let youtubeApiKey = '';
+let youtubeVideoId = '';
+let youtubeLiveChatId = '';
+let youtubeNextPageToken = '';
+let totalCount = 0;
+let autoScroll = true;
+
+const USER_COLORS_TWITCH = ['#bf94ff','#9d7dd4','#d2b3ff','#7b68ee','#c39bd3','#a57bd4','#e0c2ff'];
+const USER_COLORS_YT     = ['#ff6b6b','#ff9999','#ff4a4a','#ffb3b3','#e05555'];
+const colorCache = {};
+
+function getColor(user, src) {
+  if (!colorCache[user]) {
+    const pool = src === 'twitch' ? USER_COLORS_TWITCH : USER_COLORS_YT;
+    colorCache[user] = pool[Object.keys(colorCache).length % pool.length];
+  }
+  return colorCache[user];
+}
+
+function ts() {
+  return new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+// ── TABS ──
+function setTab(tab) {
+  currentTab = tab;
+  ['all','twitch','youtube'].forEach(t => {
+    const el = document.getElementById('tab-' + t);
+    el.className = 'tab';
+    if (t === tab) el.classList.add('active-' + t);
+  });
+  renderAll();
+}
+
+// ── MESSAGES ──
+function addMsg(msg) {
+  allMessages.push(msg);
+  if (allMessages.length > 500) allMessages.shift();
+  totalCount++;
+  document.getElementById('counter').textContent = totalCount + ' msg';
+
+  if (currentTab === 'all' || currentTab === msg.src || msg.system) {
+    appendMsgDOM(msg);
+    if (autoScroll) scrollToBottom();
+    else showScrollBtn();
+  }
+}
+
+function appendMsgDOM(msg) {
+  const container = document.getElementById('messages');
+  const empty = document.getElementById('empty-state');
+  if (empty) empty.remove();
+
+  const div = document.createElement('div');
+  if (msg.system) {
+    div.className = 'msg-system';
+    div.textContent = msg.text;
+  } else {
+    div.className = 'msg';
+    div.innerHTML =
+      `<span class="msg-src src-${msg.src === 'twitch' ? 'tw' : 'yt'}">${msg.src === 'twitch' ? 'TW' : 'YT'}</span>` +
+      `<span class="msg-user" style="color:${msg.color}">${escHtml(msg.user)}</span>` +
+      `<span class="msg-colon">:</span>` +
+      `<span class="msg-text">${escHtml(msg.text)}</span>` +
+      `<span class="msg-time">${msg.time}</span>`;
+  }
+  container.appendChild(div);
+}
+
+function renderAll() {
+  const container = document.getElementById('messages');
+  container.innerHTML = '';
+
+  const filtered = currentTab === 'all'
+    ? allMessages
+    : allMessages.filter(m => m.src === currentTab || m.system);
+
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.id = 'empty-state';
+    empty.className = 'empty-state';
+    empty.innerHTML = `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div class="empty-title">Aucun message ici</div>`;
+    container.appendChild(empty);
+    return;
+  }
+  filtered.forEach(m => appendMsgDOM(m));
+  if (autoScroll) scrollToBottom();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── SCROLL ──
+function scrollToBottom() {
+  const c = document.getElementById('messages');
+  c.scrollTop = c.scrollHeight;
+  hideScrollBtn();
+}
+
+function onScroll() {
+  const c = document.getElementById('messages');
+  const atBottom = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
+  autoScroll = atBottom;
+  if (atBottom) hideScrollBtn(); 
+}
+
+function showScrollBtn() { document.getElementById('scroll-btn').classList.add('visible'); }
+function hideScrollBtn() { document.getElementById('scroll-btn').classList.remove('visible'); }
+
+// ── TWITCH ──
+function connectTwitch() {
+  const channel = document.getElementById('twitch-input').value.trim().toLowerCase();
+  if (!channel) return;
+
+  if (twitchWs) { twitchWs.close(); twitchWs = null; }
+
+  setTwitchStatus('connecting', '...');
+  document.getElementById('btn-twitch').disabled = true;
+
+  twitchWs = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+
+  twitchWs.onopen = () => {
+    twitchWs.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+    twitchWs.send('PASS oauth:justinfan' + Math.floor(Math.random() * 89999 + 10000));
+    twitchWs.send('NICK justinfan' + Math.floor(Math.random() * 89999 + 10000));
+    twitchWs.send('JOIN #' + channel);
+  };
+
+  twitchWs.onmessage = (e) => {
+    const lines = e.data.split('\r\n');
+    lines.forEach(raw => {
+      if (!raw) return;
+      if (raw.startsWith('PING')) { twitchWs.send('PONG :tmi.twitch.tv'); return; }
+
+      if (raw.includes('366') || (raw.includes('JOIN') && raw.includes('#' + channel))) {
+        if (!twitchConnected) {
+          twitchConnected = true;
+          setTwitchStatus('on', '#' + channel);
+          updatePanelTwitch(channel);
+          document.getElementById('hdr-dot-tw').className = 'dot dot-twitch';
+          document.getElementById('footer-note').textContent = 'Twitch connecté : #' + channel;
+          addMsg({ system: true, text: '⟶ Connecté au chat Twitch de #' + channel, src: 'twitch' });
+        }
+        return;
+      }
+
+      // Parse tags + PRIVMSG
+      let color = null, displayName = null, msgText = null;
+      if (raw.includes('PRIVMSG')) {
+        const tagMatch = raw.match(/^@([^ ]+)/);
+        if (tagMatch) {
+          const tags = {};
+          tagMatch[1].split(';').forEach(t => {
+            const [k,v] = t.split('=');
+            tags[k] = v;
+          });
+          color = tags['color'] || null;
+          displayName = tags['display-name'] || null;
+        }
+        const pmatch = raw.match(/PRIVMSG #\w+ :(.+)$/);
+        const umatch = raw.match(/:(\w+)!/) ;
+        if (pmatch) {
+          msgText = pmatch[1].trim();
+          const user = displayName || (umatch ? umatch[1] : 'anon');
+          const finalColor = (color && color !== '') ? color : getColor(user, 'twitch');
+          addMsg({ user, text: msgText, src: 'twitch', color: finalColor, time: ts() });
+        }
+      }
+    });
+  };
+
+  twitchWs.onerror = () => {
+    setTwitchStatus('off', 'erreur');
+    document.getElementById('btn-twitch').disabled = false;
+  };
+
+  twitchWs.onclose = () => {
+    twitchConnected = false;
+    setTwitchStatus('off', 'déconnecté');
+    document.getElementById('hdr-dot-tw').className = 'dot dot-off';
+    document.getElementById('btn-twitch').disabled = false;
+  };
+}
+
+function disconnectTwitch() {
+  if (twitchWs) { twitchWs.close(); twitchWs = null; }
+  twitchConnected = false;
+  setTwitchStatus('off', 'déconnecté');
+  resetPanelTwitch();
+  document.getElementById('hdr-dot-tw').className = 'dot dot-off';
+  addMsg({ system: true, text: '⟶ Déconnecté de Twitch', src: 'twitch' });
+}
+
+function setTwitchStatus(state, label) {
+  const el = document.getElementById('status-tw');
+  const dot = `<span style="width:5px;height:5px;border-radius:50%;background:currentColor;display:inline-block"></span>`;
+  if (state === 'on') {
+    el.className = 'status-pill pill-on';
+    el.innerHTML = dot + label;
+  } else if (state === 'connecting') {
+    el.className = 'status-pill pill-wait';
+    el.innerHTML = `<span class="blink" style="font-size:11px">●</span> connexion...`;
+  } else {
+    el.className = 'status-pill pill-off';
+    el.innerHTML = dot + label;
+  }
+}
+
+function updatePanelTwitch(channel) {
+  const p = document.getElementById('panel-twitch');
+  p.innerHTML = `<span class="panel-label label-twitch">TWITCH</span>
+    <span style="flex:1;font-size:12px;font-family:'JetBrains Mono',monospace;color:#4ade80">#${channel}</span>
+    <button class="btn btn-disconnect" onclick="disconnectTwitch()">Déconnecter</button>`;
+}
+
+function resetPanelTwitch() {
+  const p = document.getElementById('panel-twitch');
+  p.innerHTML = `<span class="panel-label label-twitch">TWITCH</span>
+    <input id="twitch-input" placeholder="nom de la chaîne..." />
+    <button class="btn btn-twitch" id="btn-twitch" onclick="connectTwitch()">Connecter</button>`;
+  document.getElementById('twitch-input').addEventListener('keydown', e => { if (e.key==='Enter') connectTwitch(); });
+}
+
+// ── YOUTUBE ──
+function openYoutubeModal() {
+  document.getElementById('yt-modal').classList.add('open');
+}
+
+function closeYoutubeModal() {
+  document.getElementById('yt-modal').classList.remove('open');
+}
+
+async function connectYoutube() {
+  const apiKey  = document.getElementById('yt-apikey-input').value.trim();
+  const videoId = document.getElementById('yt-videoid-input').value.trim();
+  if (!apiKey || !videoId) return;
+
+  youtubeApiKey = apiKey;
+  youtubeVideoId = videoId;
+  closeYoutubeModal();
+
+  setYoutubeStatus('connecting', '...');
+
+  // Get liveChatId
+  try {
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=${videoId}&key=${apiKey}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const items = data.items;
+    if (!items || items.length === 0) throw new Error('Vidéo introuvable');
+    const chatId = items[0]?.liveStreamingDetails?.activeLiveChatId;
+    if (!chatId) throw new Error('Pas de live chat actif sur cette vidéo');
+
+    youtubeLiveChatId = chatId;
+    youtubeConnected = true;
+    setYoutubeStatus('on', videoId);
+    updatePanelYoutube(videoId);
+    document.getElementById('hdr-dot-yt').className = 'dot dot-youtube';
+    addMsg({ system: true, text: '⟶ Connecté au chat YouTube : ' + videoId, src: 'youtube' });
+
+    fetchYoutubeMessages();
+    youtubeInterval = setInterval(fetchYoutubeMessages, 5000);
+
+  } catch(err) {
+    setYoutubeStatus('off', 'erreur');
+    addMsg({ system: true, text: '⟶ YouTube erreur : ' + err.message, src: 'youtube' });
+  }
+}
+
+async function fetchYoutubeMessages() {
+  if (!youtubeConnected || !youtubeLiveChatId) return;
+  try {
+    let url = `https://www.googleapis.com/youtube/v3/liveChat/messages?liveChatId=${youtubeLiveChatId}&part=snippet,authorDetails&key=${youtubeApiKey}`;
+    if (youtubeNextPageToken) url += `&pageToken=${youtubeNextPageToken}`;
+
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+
+    youtubeNextPageToken = data.nextPageToken || '';
+
+    if (data.items) {
+      data.items.forEach(item => {
+        const user = item.authorDetails?.displayName || 'anon';
+        const text = item.snippet?.displayMessage || '';
+        if (text) addMsg({ user, text, src: 'youtube', color: getColor(user,'youtube'), time: ts() });
+      });
+    }
+  } catch(err) {
+    console.error('YouTube fetch error:', err.message);
+  }
+}
+
+function disconnectYoutube() {
+  if (youtubeInterval) { clearInterval(youtubeInterval); youtubeInterval = null; }
+  youtubeConnected = false;
+  youtubeLiveChatId = '';
+  youtubeNextPageToken = '';
+  setYoutubeStatus('off', 'déconnecté');
+  resetPanelYoutube();
+  document.getElementById('hdr-dot-yt').className = 'dot dot-off';
+  addMsg({ system: true, text: '⟶ Déconnecté de YouTube', src: 'youtube' });
+}
+
+function setYoutubeStatus(state, label) {
+  const el = document.getElementById('status-yt');
+  const dot = `<span style="width:5px;height:5px;border-radius:50%;background:currentColor;display:inline-block"></span>`;
+  if (state === 'on') {
+    el.className = 'status-pill pill-on';
+    el.innerHTML = dot + label;
+  } else if (state === 'connecting') {
+    el.className = 'status-pill pill-wait';
+    el.innerHTML = `<span class="blink" style="font-size:11px">●</span> connexion...`;
+  } else {
+    el.className = 'status-pill pill-off';
+    el.innerHTML = dot + label;
+  }
+}
+
+function updatePanelYoutube(videoId) {
+  const p = document.getElementById('panel-youtube');
+  p.innerHTML = `<span class="panel-label label-youtube">YOUTUBE</span>
+    <span style="flex:1;font-size:12px;font-family:'JetBrains Mono',monospace;color:#4ade80">${videoId}</span>
+    <button class="btn btn-disconnect" onclick="disconnectYoutube()">Déconnecter</button>`;
+}
+
+function resetPanelYoutube() {
+  const p = document.getElementById('panel-youtube');
+  p.innerHTML = `<span class="panel-label label-youtube">YOUTUBE</span>
+    <input id="youtube-input" placeholder="Video/Live ID..." />
+    <button class="btn btn-youtube" onclick="openYoutubeModal()">Configurer</button>`;
+}
+
+// ── INIT ──
+document.getElementById('twitch-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') connectTwitch();
+});
+</script>
+</body>
+</html>
